@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Commerce RecSys — the real ranker, running in your browser</title>
+<meta name="description" content="Pick a real shopper from the Taobao dataset and watch the trained LightGBM ranker re-order their candidates live in your browser via ONNX. Plus the serving numbers from load tests.">
+<meta property="og:title" content="E-Commerce RecSys — clickstream to a 2 ms recommendation API">
+<meta property="og:image" content="https://enoch-nemili.github.io/ecommerce-recsys/social-preview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f6fa; --card: #ffffff; --ink: #121735; --ink2: #3c4266; --muted: #767c9b; --line: #e3e5ee; --line2: #cfd3e1;
+    --coral: #ff5a36; --coral-soft: rgba(255,90,54,0.1); --teal: #0ea5a0; --teal-soft: rgba(14,165,160,0.1); --violet: #6d5efc; --violet-soft: rgba(109,94,252,0.1);
+    --mono: "DM Mono", ui-monospace, Menlo, monospace; --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: var(--violet); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  nav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; color: var(--ink); }
+  .logo b { width: 28px; height: 28px; border-radius: 8px; background: var(--coral); display: grid; place-items: center; color: #fff; font-size: 15px; }
+  .nl { display: flex; gap: 22px; font-size: 14px; font-weight: 500; } .nl a { color: var(--ink2); text-decoration: none; } .nl a:hover { color: var(--coral); }
+
+  .hero { padding: 60px 0 26px; text-align: center; }
+  .chip { display: inline-block; font: 500 12.5px var(--mono); color: var(--coral); background: var(--coral-soft); border-radius: 999px; padding: 5px 12px; }
+  h1 { font-size: clamp(36px, 5.6vw, 62px); line-height: 1.03; letter-spacing: -0.04em; margin: 18px auto 16px; max-width: 900px; font-weight: 800; }
+  h1 .c { color: var(--coral); }
+  .hero p { color: var(--ink2); font-size: 18px; max-width: 700px; margin: 0 auto 26px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font: 700 14.5px var(--sans); text-decoration: none; cursor: pointer; border: 1px solid var(--line2); background: var(--card); color: var(--ink); transition: transform .15s, box-shadow .15s; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(18,23,53,0.08); }
+  .btn.p { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn:disabled { opacity: 0.5; cursor: wait; transform: none; box-shadow: none; }
+
+  .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 40px 0 0; position: relative; }
+  .fstep { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 14px; text-align: left; position: relative; }
+  .fstep b { display: block; font-size: 22px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .fstep span { font-size: 12.5px; color: var(--muted); display: block; line-height: 1.35; }
+  .fstep small { display: block; font: 11px var(--mono); color: var(--teal); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .fstep:not(:last-child)::after { content: "→"; position: absolute; right: -11px; top: 50%; transform: translateY(-50%); color: var(--line2); font-weight: 700; z-index: 1; }
+
+  section { padding: 56px 0 10px; }
+  .k { font: 500 12.5px var(--mono); color: var(--coral); text-transform: uppercase; letter-spacing: 0.1em; }
+  h2 { font-size: clamp(26px, 3.6vw, 40px); letter-spacing: -0.03em; line-height: 1.1; margin: 10px 0 10px; }
+  .lead { color: var(--ink2); max-width: 720px; margin: 0 0 22px; }
+
+  .shoppers { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+  .shopper { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: border-color .15s, transform .15s, box-shadow .15s; }
+  .shopper:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(18,23,53,0.07); }
+  .shopper.on { border-color: var(--coral); box-shadow: 0 0 0 3px var(--coral-soft); }
+  .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .shopper b { display: block; font: 500 12.5px var(--mono); }
+  .shopper span { display: block; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; margin-top: 18px; align-items: start; }
+  .board { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; min-width: 0; }
+  .bhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .seg { display: inline-flex; background: var(--bg); border-radius: 12px; padding: 4px; }
+  .seg button { border: 0; background: transparent; font: 600 13px var(--sans); color: var(--muted); padding: 8px 12px; border-radius: 9px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(18,23,53,0.12); }
+  .status { font: 12.5px var(--mono); color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .spin { width: 12px; height: 12px; border: 2px solid var(--line2); border-top-color: var(--coral); border-radius: 50%; animation: s .8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .grid { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .tile { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; position: relative; transition: border-color .3s, box-shadow .3s, opacity .3s; min-width: 0; }
+  .tile.top { border-color: var(--coral); box-shadow: 0 0 0 2px var(--coral-soft); background: #fff; }
+  .tile.dim { opacity: 0.55; }
+  .art { aspect-ratio: 1; border-radius: 8px; position: relative; overflow: hidden; }
+  .art svg { width: 100%; height: 100%; display: block; }
+  .pos { position: absolute; top: 6px; left: 6px; background: rgba(18,23,53,0.8); color: #fff; font: 500 11px var(--mono); padding: 1px 6px; border-radius: 6px; }
+  .mv { position: absolute; top: 6px; right: 6px; font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; background: #fff; }
+  .mv.up { color: var(--teal); } .mv.down { color: var(--coral); }
+  .tid { font: 500 11px var(--mono); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tcat { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sbar { height: 4px; background: var(--line); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  .sbar i { display: block; height: 100%; width: 0; background: var(--coral); transition: width .5s; }
+  .shelfnote { margin-top: 12px; font-size: 13px; color: var(--muted); }
+
+  .side { display: grid; gap: 14px; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .box h3 { margin: 0 0 10px; font-size: 15px; letter-spacing: -0.01em; }
+  .prof { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center; }
+  .prof div { background: var(--bg); border-radius: 10px; padding: 8px 4px; }
+  .prof b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .prof span { font-size: 11.5px; color: var(--muted); }
+  .wi label { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); margin: 10px 0 2px; }
+  .wi b { font: 500 13px var(--mono); }
+  .wi input { width: 100%; accent-color: var(--coral); }
+  .wi .reset { margin-top: 10px; font: 600 12.5px var(--sans); background: none; border: 0; color: var(--violet); cursor: pointer; padding: 0; }
+  .fine { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+  .imp { display: grid; gap: 7px; }
+  .imp div { display: grid; grid-template-columns: 118px 1fr 38px; gap: 8px; align-items: center; font-size: 12px; }
+  .imp span:first-child { font-family: var(--mono); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .imp i { display: block; height: 8px; border-radius: 4px; }
+  .imp i.u { background: var(--violet); } .imp i.it { background: var(--teal); }
+  .imp em { font: normal 11px var(--mono); color: var(--muted); text-align: right; }
+
+  .insight { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+  .callout { background: var(--ink); color: #e8eaf6; border-radius: 18px; padding: 24px; }
+  .callout h3 { margin: 0 0 10px; font-size: 22px; letter-spacing: -0.02em; color: #fff; }
+  .callout p { margin: 0 0 10px; color: #b9bedb; font-size: 15px; } .callout b { color: #fff; }
+  .pops { display: grid; gap: 8px; margin-top: 14px; }
+  .pops div { display: grid; grid-template-columns: 96px 1fr 1fr; gap: 10px; font: 12px var(--mono); align-items: center; color: #b9bedb; }
+  .pops .h { color: #7f86ad; font-size: 11px; }
+  .pops i { display: block; height: 8px; border-radius: 4px; }
+
+  .perf { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .lat { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  .lat h3 { margin: 0 0 4px; font: 500 15px var(--mono); }
+  .lat p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+  .lrow { display: grid; grid-template-columns: 44px 1fr 92px; gap: 10px; align-items: center; margin: 8px 0; font-size: 13px; }
+  .lrow span:first-child { font: 500 12.5px var(--mono); color: var(--muted); }
+  .lrow .tr { height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+  .lrow .tr i { display: block; height: 100%; width: 0; border-radius: 6px; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+  .lrow b { font: 500 13px var(--mono); text-align: right; }
+  .tput { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .tput b { display: block; font-size: 22px; color: var(--ink); letter-spacing: -0.02em; }
+  .real { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .real div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .real h4 { margin: 0 0 6px; font-size: 15px; } .real p { margin: 0; font-size: 14px; color: var(--ink2); }
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .stack span { font: 500 12.5px var(--mono); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; color: var(--ink2); }
+  footer { margin-top: 60px; border-top: 1px solid var(--line); background: var(--card); padding: 26px 0 44px; font-size: 13.5px; color: var(--muted); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 1000px) { .shoppers { grid-template-columns: repeat(4, 1fr); } .stage, .insight, .perf { grid-template-columns: 1fr; } .flow { grid-template-columns: repeat(3, 1fr); } .fstep:nth-child(3)::after { display: none; } .nl { display: none; } .real { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) { .wrap { padding: 0 14px; } .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .flow { grid-template-columns: repeat(2, 1fr); } .fstep::after { display: none; } .shoppers { grid-template-columns: repeat(2, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a class="logo" href="#"><b>R</b>E-Commerce RecSys</a><div class="nl"><a href="#live">Live ranker</a><a href="#learned">What it learned</a><a href="#serving">Serving</a><a href="https://github.com/Enoch-Nemili/ecommerce-recsys">GitHub ↗</a></div></div></nav>
+
+<main class="wrap">
+  <header class="hero">
+    <span class="chip">PySpark · LightGBM · ONNX · Redis · Spring Boot</span>
+    <h1>From 5 million clicks to a ranked shelf in <span class="c">2 ms</span>.</h1>
+    <p>An end-to-end recommendation system on real Taobao clickstream data: Spark pipelines, co-visitation candidates, a trained ranker exported to ONNX, a Java serving API, streaming updates and load tests.</p>
+    <a class="btn p" href="#live">▶ Rank a real shopper</a> <a class="btn" href="https://github.com/Enoch-Nemili/ecommerce-recsys">Read the code</a>
+    <div class="flow">
+      <div class="fstep"><small>Raw events</small><b data-count="4991875">0</b><span>clicks, carts, favs, buys</span></div>
+      <div class="fstep"><small>Shoppers</small><b data-count="49222">0</b><span>5% user sample</span></div>
+      <div class="fstep"><small>Items</small><b data-count="972562">0</b><span>features in Redis</span></div>
+      <div class="fstep"><small>Candidates</small><b data-count="2425426">0</b><span>shopper → item pairs from co-visitation</span></div>
+      <div class="fstep"><small>Ranker</small><b>0.954</b><span>AUC · Recall@10 0.948</span></div>
+      <div class="fstep"><small>Serving</small><b>2 ms</b><span>p50 /recommend latency</span></div>
+    </div>
+  </header>
+
+  <section id="live">
+    <div class="k">01 · Live ranker</div>
+    <h2>Pick a shopper. The real model ranks their shelf.</h2>
+    <p class="lead">These are eight real shoppers from the dataset, from light browsers to heavy buyers. Each has 30 candidate items found by co-visitation ("people who touched X also touched Y"). The trained LightGBM ranker, exported to ONNX, scores them here in your browser, the same model file the Java API serves.</p>
+    <div class="shoppers" id="shoppers"></div>
+    <div class="stage">
+      <div class="board">
+        <div class="bhead">
+          <div class="seg" role="group" aria-label="Order"><button id="oCov" aria-pressed="true">Co-visitation order</button><button id="oMod" aria-pressed="false">Ranked by model</button></div>
+          <span class="status" id="status"><span class="spin"></span>Loading the ONNX model…</span>
+        </div>
+        <div class="grid" id="grid"></div>
+        <p class="shelfnote">Tiles are colored by category; the dataset has only numeric IDs, no product names or images. Highlighted: the top 10 the shopper would see. Arrows show how far the model moved each item.</p>
+      </div>
+      <div class="side">
+        <div class="box"><h3 id="pname">Shopper</h3><div class="prof"><div><b id="pe">–</b><span>events</span></div><div><b id="ps">–</b><span>sessions</span></div><div><b id="pb">–</b><span>purchases</span></div></div></div>
+        <div class="box wi">
+          <h3>What if this shopper were different?</h3>
+          <label for="wE">had this many events <b id="wEv"></b></label><input type="range" id="wE" min="1" max="600" step="1">
+          <label for="wS">over this many sessions <b id="wSv"></b></label><input type="range" id="wS" min="1" max="80" step="1">
+          <label for="wB">and made this many purchases <b id="wBv"></b></label><input type="range" id="wB" min="0" max="60" step="1">
+          <div class="prof" style="grid-template-columns:1fr 1fr;margin-top:12px"><div><b id="wAvg">–</b><span>average score</span></div><div><b id="wMoved">–</b><span>items that changed place</span></div></div>
+          <button class="reset" id="wReset">Reset to real values</button>
+          <p class="fine">Hypothetical inputs to the real model. Shopper features are the same for every candidate on a shelf, so they shift all the scores and can reshuffle items whose scores are close. The item features decide most of the order.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="learned">
+    <div class="k">02 · What it learned</div>
+    <h2>A strong AUC, with an honest caveat</h2>
+    <div class="insight">
+      <div class="box">
+        <h3>Feature importance (number of splits)</h3>
+        <div class="imp" id="imp"></div>
+        <p class="fine"><span style="color:var(--violet)">■</span> shopper features &nbsp; <span style="color:var(--teal)">■</span> item features · from the training log of <code>03_train_ranker.py</code>.</p>
+      </div>
+      <div class="callout">
+        <h3>It prefers niche items over bestsellers</h3>
+        <p>Across all eight shoppers above, the candidates the ranker scores highest have a <b>much lower median popularity</b> than the ones it scores low. The most likely cause is popularity-weighted negative sampling: popular items show up mostly as negatives in training.</p>
+        <p>The project README also notes the high AUC partly reflects popularity and activity signals rather than deep personal taste. Worth knowing, and a good next experiment.</p>
+        <div class="pops" id="pops"><div class="h"><span>shopper</span><span>median pop., scored high</span><span>median pop., scored low</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="serving">
+    <div class="k">03 · Serving</div>
+    <h2>Load-tested with Locust, 50 concurrent users</h2>
+    <p class="lead">The Java Spring Boot service reads features and candidates from Redis, scores with ONNX Runtime and returns recommendations. Search runs on Elasticsearch over all 972,562 items.</p>
+    <div class="perf">
+      <div class="lat" data-max="22"><h3>GET /recommend</h3><p>Redis lookup + ONNX ranking</p>
+        <div class="lrow"><span>p50</span><div class="tr"><i data-v="2" style="background:var(--teal)"></i></div><b>2 ms</b></div>
+        <div class="lrow"><span>p95</span><div class="tr"><i data-v="12" style="background:var(--violet)"></i></div><b>10–12 ms</b></div>
+        <div class="lrow"><span>p99</span><div class="tr"><i data-v="19" style="background:var(--coral)"></i></div><b>18–19 ms</b></div>
+      </div>
+      <div class="lat" data-max="22"><h3>GET /search</h3><p>Elasticsearch full-text + structured filters</p>
+        <div class="lrow"><span>p50</span><div class="tr"><i data-v="10" style="background:var(--teal)"></i></div><b>9–10 ms</b></div>
+        <div class="lrow"><span>p95</span><div class="tr"><i data-v="15" style="background:var(--violet)"></i></div><b>13–15 ms</b></div>
+        <div class="lrow"><span>p99</span><div class="tr"><i data-v="22" style="background:var(--coral)"></i></div><b>19–22 ms</b></div>
+      </div>
+    </div>
+    <div class="tput"><span><b>88–92 req/s</b>throughput</span><span><b>0</b>failures across 5,000+ requests</span><span><b>~6 s</b>to load 972,562 items into Redis</span><span><b>0.958</b>two-tower embedding val AUC</span></div>
+
+    <h2 style="font-size:24px;margin-top:40px">What's real, and what's a stand-in</h2>
+    <div class="real">
+      <div><h4>Real</h4><p>All behavior data, features, labels and metrics come from actual interactions in the dataset, run end to end on real infrastructure.</p></div>
+      <div><h4>Stand-in</h4><p>Product titles in the search index are synthetic, because the dataset has only numeric IDs. Category, popularity and purchase counts are real.</p></div>
+      <div><h4>Scope</h4><p>A 5% user sample (~49k of ~1M users). Scaling up means more compute for the same pipeline, not new code.</p></div>
+    </div>
+    <div class="stack"><span>Apache Spark</span><span>LightGBM</span><span>PyTorch two-tower</span><span>FAISS</span><span>Redis</span><span>Elasticsearch</span><span>Kafka</span><span>Java 17 · Spring Boot</span><span>ONNX Runtime</span><span>Locust</span><span>Prometheus · Grafana</span></div>
+  </section>
+</main>
+
+<footer><div class="wrap"><span>Built by Enoch Nemili · Data: <a href="https://tianchi.aliyun.com/dataset/649">Taobao UserBehavior</a></span><span><a href="https://github.com/Enoch-Nemili/ecommerce-recsys">github.com/Enoch-Nemili/ecommerce-recsys</a> · <a href="https://enoch-nemili.github.io/">Portfolio</a></span></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.min.js"></script>
+<script>
+const DATA = {"users": [{"user_id": 684456, "total_events": 14, "num_sessions": 3, "buy_count": 0, "top_category": 5144469, "candidates": [{"item_id": 2271864, "covisit": 21, "rank": 1, "item_total_events": 58, "item_buy_count": 5, "view_count": 47, "distinct_users": 39, "popularity_score": 88.0, "category_id": 5144469}, {"item_id": 1319629, "covisit": 11, "rank": 2, "item_total_events": 16, "item_buy_count": 0, "view_count": 16, "distinct_users": 8, "popularity_score": 16.0, "category_id": 5144469}, {"item_id": 185690, "covisit": 9, "rank": 3, "item_total_events": 12, "item_buy_count": 0, "view_count": 12, "distinct_users": 10, "popularity_score": 12.0, "category_id": 5144469}, {"item_id": 2960151, "covisit": 7, "rank": 4, "item_total_events": 28, "item_buy_count": 4, "view_count": 18, "distinct_users": 12, "popularity_score": 53.0, "category_id": 5144469}, {"item_id": 4552834, "covisit": 7, "rank": 5, "item_total_events": 47, "item_buy_count": 1, "view_count": 41, "distinct_users": 29, "popularity_score": 61.0, "category_id": 5144469}, {"item_id": 289449, "covisit": 6, "rank": 6, "item_total_events": 41, "item_buy_count": 1, "view_count": 33, "distinct_users": 30, "popularity_score": 57.0, "category_id": 3738615}, {"item_id": 1792597, "covisit": 6, "rank": 7, "item_total_events": 10, "item_buy_count": 0, "view_count": 10, "distinct_users": 6, "popularity_score": 10.0, "category_id": 5144469}, {"item_id": 457029, "covisit": 5, "rank": 8, "item_total_events": 33, "item_buy_count": 0, "view_count": 26, "distinct_users": 27, "popularity_score": 46.0, "category_id": 3738615}, {"item_id": 3322866, "covisit": 4, "rank": 9, "item_total_events": 23, "item_buy_count": 1, "view_count": 18, "distinct_users": 14, "popularity_score": 34.0, "category_id": 5144469}, {"item_id": 1134749, "covisit": 4, "rank": 10, "item_total_events": 4, "item_buy_count": 0, "view_count": 4, "distinct_users": 3, "popularity_score": 4.0, "category_id": 5144469}, {"item_id": 3822418, "covisit": 4, "rank": 11, "item_total_events": 42, "item_buy_count": 0, "view_count": 36, "distinct_users": 24, "popularity_score": 53.0, "category_id": 3738615}, {"item_id": 2864409, "covisit": 4, "rank": 12, "item_total_events": 8, "item_buy_count": 0, "view_count": 8, "distinct_users": 6, "popularity_score": 8.0, "category_id": 5144469}, {"item_id": 2469785, "covisit": 4, "rank": 13, "item_total_events": 43, "item_buy_count": 0, "view_count": 37, "distinct_users": 36, "popularity_score": 54.0, "category_id": 3738615}, {"item_id": 240026, "covisit": 4, "rank": 14, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 2, "popularity_score": 3.0, "category_id": 5144469}, {"item_id": 2996226, "covisit": 4, "rank": 15, "item_total_events": 102, "item_buy_count": 0, "view_count": 98, "distinct_users": 102, "popularity_score": 108.0, "category_id": 2576484}, {"item_id": 1369230, "covisit": 3, "rank": 16, "item_total_events": 77, "item_buy_count": 1, "view_count": 63, "distinct_users": 61, "popularity_score": 102.0, "category_id": 3738615}, {"item_id": 4098408, "covisit": 3, "rank": 17, "item_total_events": 13, "item_buy_count": 0, "view_count": 13, "distinct_users": 8, "popularity_score": 13.0, "category_id": 5144469}, {"item_id": 177075, "covisit": 3, "rank": 18, "item_total_events": 33, "item_buy_count": 1, "view_count": 24, "distinct_users": 26, "popularity_score": 51.0, "category_id": 5144469}, {"item_id": 1731429, "covisit": 3, "rank": 19, "item_total_events": 13, "item_buy_count": 0, "view_count": 12, "distinct_users": 9, "popularity_score": 15.0, "category_id": 3738615}, {"item_id": 3311035, "covisit": 3, "rank": 20, "item_total_events": 7, "item_buy_count": 0, "view_count": 7, "distinct_users": 6, "popularity_score": 7.0, "category_id": 5144469}, {"item_id": 551195, "covisit": 3, "rank": 21, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 1, "popularity_score": 3.0, "category_id": 5144469}, {"item_id": 3270270, "covisit": 3, "rank": 22, "item_total_events": 5, "item_buy_count": 1, "view_count": 4, "distinct_users": 1, "popularity_score": 9.0, "category_id": 5144469}, {"item_id": 3704134, "covisit": 3, "rank": 23, "item_total_events": 19, "item_buy_count": 0, "view_count": 19, "distinct_users": 13, "popularity_score": 19.0, "category_id": 3738615}, {"item_id": 2795669, "covisit": 3, "rank": 24, "item_total_events": 142, "item_buy_count": 3, "view_count": 123, "distinct_users": 110, "popularity_score": 178.0, "category_id": 3738615}, {"item_id": 3657454, "covisit": 3, "rank": 25, "item_total_events": 53, "item_buy_count": 4, "view_count": 46, "distinct_users": 44, "popularity_score": 75.0, "category_id": 3738615}, {"item_id": 4846057, "covisit": 3, "rank": 26, "item_total_events": 12, "item_buy_count": 0, "view_count": 12, "distinct_users": 7, "popularity_score": 12.0, "category_id": 3738615}, {"item_id": 994138, "covisit": 3, "rank": 27, "item_total_events": 15, "item_buy_count": 0, "view_count": 14, "distinct_users": 15, "popularity_score": 17.0, "category_id": 3738615}, {"item_id": 2190418, "covisit": 3, "rank": 28, "item_total_events": 43, "item_buy_count": 0, "view_count": 38, "distinct_users": 29, "popularity_score": 53.0, "category_id": 381850}, {"item_id": 4541562, "covisit": 3, "rank": 29, "item_total_events": 6, "item_buy_count": 0, "view_count": 6, "distinct_users": 5, "popularity_score": 6.0, "category_id": 5144469}, {"item_id": 3224742, "covisit": 3, "rank": 30, "item_total_events": 103, "item_buy_count": 1, "view_count": 92, "distinct_users": 59, "popularity_score": 125.0, "category_id": 3738615}]}, {"user_id": 4934, "total_events": 33, "num_sessions": 10, "buy_count": 3, "top_category": 2072473, "candidates": [{"item_id": 1941574, "covisit": 5, "rank": 1, "item_total_events": 68, "item_buy_count": 6, "view_count": 55, "distinct_users": 34, "popularity_score": 104.0, "category_id": 2072473}, {"item_id": 2405345, "covisit": 3, "rank": 2, "item_total_events": 12, "item_buy_count": 1, "view_count": 8, "distinct_users": 8, "popularity_score": 20.0, "category_id": 405755}, {"item_id": 1849600, "covisit": 2, "rank": 3, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 3, "popularity_score": 3.0, "category_id": 4181361}, {"item_id": 4029388, "covisit": 2, "rank": 4, "item_total_events": 23, "item_buy_count": 0, "view_count": 23, "distinct_users": 22, "popularity_score": 23.0, "category_id": 2072473}, {"item_id": 665838, "covisit": 2, "rank": 5, "item_total_events": 5, "item_buy_count": 1, "view_count": 4, "distinct_users": 4, "popularity_score": 9.0, "category_id": 750949}, {"item_id": 936267, "covisit": 2, "rank": 6, "item_total_events": 11, "item_buy_count": 0, "view_count": 11, "distinct_users": 9, "popularity_score": 11.0, "category_id": 2072473}, {"item_id": 2646019, "covisit": 2, "rank": 7, "item_total_events": 5, "item_buy_count": 0, "view_count": 5, "distinct_users": 4, "popularity_score": 5.0, "category_id": 4181361}, {"item_id": 3833659, "covisit": 2, "rank": 8, "item_total_events": 22, "item_buy_count": 0, "view_count": 20, "distinct_users": 14, "popularity_score": 26.0, "category_id": 750949}, {"item_id": 3991433, "covisit": 2, "rank": 9, "item_total_events": 21, "item_buy_count": 3, "view_count": 16, "distinct_users": 13, "popularity_score": 37.0, "category_id": 2072473}, {"item_id": 260705, "covisit": 2, "rank": 10, "item_total_events": 33, "item_buy_count": 1, "view_count": 28, "distinct_users": 20, "popularity_score": 44.0, "category_id": 2072473}, {"item_id": 3593731, "covisit": 2, "rank": 11, "item_total_events": 39, "item_buy_count": 2, "view_count": 33, "distinct_users": 34, "popularity_score": 53.0, "category_id": 405755}, {"item_id": 1950799, "covisit": 2, "rank": 12, "item_total_events": 36, "item_buy_count": 1, "view_count": 35, "distinct_users": 27, "popularity_score": 40.0, "category_id": 2072473}, {"item_id": 3313883, "covisit": 2, "rank": 13, "item_total_events": 35, "item_buy_count": 0, "view_count": 33, "distinct_users": 28, "popularity_score": 39.0, "category_id": 4181361}, {"item_id": 100683, "covisit": 1, "rank": 14, "item_total_events": 5, "item_buy_count": 0, "view_count": 5, "distinct_users": 5, "popularity_score": 5.0, "category_id": 154040}, {"item_id": 102056, "covisit": 1, "rank": 15, "item_total_events": 16, "item_buy_count": 0, "view_count": 16, "distinct_users": 13, "popularity_score": 16.0, "category_id": 4181361}, {"item_id": 322910, "covisit": 1, "rank": 16, "item_total_events": 1, "item_buy_count": 0, "view_count": 1, "distinct_users": 1, "popularity_score": 1.0, "category_id": 1464116}, {"item_id": 395399, "covisit": 1, "rank": 17, "item_total_events": 381, "item_buy_count": 9, "view_count": 332, "distinct_users": 283, "popularity_score": 485.0, "category_id": 1320293}, {"item_id": 943936, "covisit": 1, "rank": 18, "item_total_events": 18, "item_buy_count": 1, "view_count": 15, "distinct_users": 11, "popularity_score": 25.0, "category_id": 2920476}, {"item_id": 1059049, "covisit": 1, "rank": 19, "item_total_events": 17, "item_buy_count": 0, "view_count": 17, "distinct_users": 14, "popularity_score": 17.0, "category_id": 2885642}, {"item_id": 1100429, "covisit": 1, "rank": 20, "item_total_events": 33, "item_buy_count": 0, "view_count": 31, "distinct_users": 17, "popularity_score": 36.0, "category_id": 982926}, {"item_id": 1165519, "covisit": 1, "rank": 21, "item_total_events": 7, "item_buy_count": 0, "view_count": 6, "distinct_users": 7, "popularity_score": 9.0, "category_id": 4181361}, {"item_id": 2611886, "covisit": 1, "rank": 22, "item_total_events": 4, "item_buy_count": 0, "view_count": 4, "distinct_users": 3, "popularity_score": 4.0, "category_id": 238434}, {"item_id": 2859702, "covisit": 1, "rank": 23, "item_total_events": 2, "item_buy_count": 0, "view_count": 2, "distinct_users": 2, "popularity_score": 2.0, "category_id": 2072473}, {"item_id": 3108123, "covisit": 1, "rank": 24, "item_total_events": 5, "item_buy_count": 0, "view_count": 5, "distinct_users": 3, "popularity_score": 5.0, "category_id": 547478}, {"item_id": 3194620, "covisit": 1, "rank": 25, "item_total_events": 40, "item_buy_count": 3, "view_count": 29, "distinct_users": 28, "popularity_score": 67.0, "category_id": 883960}, {"item_id": 3538804, "covisit": 1, "rank": 26, "item_total_events": 6, "item_buy_count": 0, "view_count": 6, "distinct_users": 6, "popularity_score": 6.0, "category_id": 3400167}, {"item_id": 4002639, "covisit": 1, "rank": 27, "item_total_events": 52, "item_buy_count": 1, "view_count": 46, "distinct_users": 38, "popularity_score": 66.0, "category_id": 1787510}, {"item_id": 4125221, "covisit": 1, "rank": 28, "item_total_events": 12, "item_buy_count": 0, "view_count": 11, "distinct_users": 10, "popularity_score": 13.0, "category_id": 4801426}, {"item_id": 4268887, "covisit": 1, "rank": 29, "item_total_events": 143, "item_buy_count": 2, "view_count": 134, "distinct_users": 99, "popularity_score": 161.0, "category_id": 2520377}, {"item_id": 4608009, "covisit": 1, "rank": 30, "item_total_events": 5, "item_buy_count": 0, "view_count": 4, "distinct_users": 3, "popularity_score": 7.0, "category_id": 2256028}]}, {"user_id": 964800, "total_events": 58, "num_sessions": 10, "buy_count": 0, "top_category": 983613, "candidates": [{"item_id": 2704178, "covisit": 31, "rank": 1, "item_total_events": 142, "item_buy_count": 0, "view_count": 142, "distinct_users": 101, "popularity_score": 142.0, "category_id": 2355072}, {"item_id": 980099, "covisit": 21, "rank": 2, "item_total_events": 234, "item_buy_count": 0, "view_count": 219, "distinct_users": 166, "popularity_score": 255.0, "category_id": 2355072}, {"item_id": 1976809, "covisit": 20, "rank": 3, "item_total_events": 153, "item_buy_count": 0, "view_count": 152, "distinct_users": 113, "popularity_score": 155.0, "category_id": 3607361}, {"item_id": 3678698, "covisit": 18, "rank": 4, "item_total_events": 54, "item_buy_count": 0, "view_count": 48, "distinct_users": 42, "popularity_score": 66.0, "category_id": 2520771}, {"item_id": 4102144, "covisit": 13, "rank": 5, "item_total_events": 27, "item_buy_count": 0, "view_count": 26, "distinct_users": 22, "popularity_score": 29.0, "category_id": 1320293}, {"item_id": 3013200, "covisit": 13, "rank": 6, "item_total_events": 40, "item_buy_count": 0, "view_count": 40, "distinct_users": 27, "popularity_score": 40.0, "category_id": 1320293}, {"item_id": 2397736, "covisit": 12, "rank": 7, "item_total_events": 51, "item_buy_count": 0, "view_count": 49, "distinct_users": 34, "popularity_score": 55.0, "category_id": 1320293}, {"item_id": 2555853, "covisit": 12, "rank": 8, "item_total_events": 67, "item_buy_count": 0, "view_count": 67, "distinct_users": 52, "popularity_score": 67.0, "category_id": 2355072}, {"item_id": 2888477, "covisit": 12, "rank": 9, "item_total_events": 103, "item_buy_count": 0, "view_count": 97, "distinct_users": 76, "popularity_score": 112.0, "category_id": 3607361}, {"item_id": 2453685, "covisit": 10, "rank": 10, "item_total_events": 654, "item_buy_count": 10, "view_count": 569, "distinct_users": 604, "popularity_score": 816.0, "category_id": 3664107}, {"item_id": 1482252, "covisit": 10, "rank": 11, "item_total_events": 119, "item_buy_count": 0, "view_count": 113, "distinct_users": 109, "popularity_score": 130.0, "category_id": 4244990}, {"item_id": 4622270, "covisit": 10, "rank": 12, "item_total_events": 447, "item_buy_count": 1, "view_count": 424, "distinct_users": 426, "popularity_score": 488.0, "category_id": 1906712}, {"item_id": 2031321, "covisit": 9, "rank": 13, "item_total_events": 86, "item_buy_count": 0, "view_count": 76, "distinct_users": 59, "popularity_score": 102.0, "category_id": 285583}, {"item_id": 2263630, "covisit": 9, "rank": 14, "item_total_events": 289, "item_buy_count": 0, "view_count": 280, "distinct_users": 281, "popularity_score": 299.0, "category_id": 4066962}, {"item_id": 3909476, "covisit": 9, "rank": 15, "item_total_events": 59, "item_buy_count": 0, "view_count": 55, "distinct_users": 37, "popularity_score": 66.0, "category_id": 2355072}, {"item_id": 1934023, "covisit": 9, "rank": 16, "item_total_events": 26, "item_buy_count": 0, "view_count": 23, "distinct_users": 19, "popularity_score": 31.0, "category_id": 4643350}, {"item_id": 1550635, "covisit": 9, "rank": 17, "item_total_events": 240, "item_buy_count": 1, "view_count": 234, "distinct_users": 237, "popularity_score": 251.0, "category_id": 3745824}, {"item_id": 4087315, "covisit": 9, "rank": 18, "item_total_events": 76, "item_buy_count": 2, "view_count": 66, "distinct_users": 62, "popularity_score": 100.0, "category_id": 285583}, {"item_id": 305661, "covisit": 8, "rank": 19, "item_total_events": 46, "item_buy_count": 0, "view_count": 42, "distinct_users": 32, "popularity_score": 51.0, "category_id": 1320293}, {"item_id": 3729395, "covisit": 8, "rank": 20, "item_total_events": 35, "item_buy_count": 0, "view_count": 34, "distinct_users": 25, "popularity_score": 37.0, "category_id": 4756105}, {"item_id": 358776, "covisit": 8, "rank": 21, "item_total_events": 71, "item_buy_count": 0, "view_count": 66, "distinct_users": 47, "popularity_score": 80.0, "category_id": 2465336}, {"item_id": 3399642, "covisit": 8, "rank": 22, "item_total_events": 60, "item_buy_count": 0, "view_count": 60, "distinct_users": 47, "popularity_score": 60.0, "category_id": 2355072}, {"item_id": 2354713, "covisit": 8, "rank": 23, "item_total_events": 34, "item_buy_count": 0, "view_count": 32, "distinct_users": 28, "popularity_score": 38.0, "category_id": 3607361}, {"item_id": 3734950, "covisit": 8, "rank": 24, "item_total_events": 131, "item_buy_count": 0, "view_count": 126, "distinct_users": 118, "popularity_score": 140.0, "category_id": 4576874}, {"item_id": 4817032, "covisit": 8, "rank": 25, "item_total_events": 210, "item_buy_count": 0, "view_count": 197, "distinct_users": 122, "popularity_score": 231.0, "category_id": 3607361}, {"item_id": 569746, "covisit": 7, "rank": 26, "item_total_events": 77, "item_buy_count": 0, "view_count": 75, "distinct_users": 56, "popularity_score": 80.0, "category_id": 3607361}, {"item_id": 1832416, "covisit": 7, "rank": 27, "item_total_events": 32, "item_buy_count": 0, "view_count": 30, "distinct_users": 20, "popularity_score": 36.0, "category_id": 2355072}, {"item_id": 3890587, "covisit": 7, "rank": 28, "item_total_events": 36, "item_buy_count": 0, "view_count": 32, "distinct_users": 30, "popularity_score": 42.0, "category_id": 3607361}, {"item_id": 2946329, "covisit": 7, "rank": 29, "item_total_events": 23, "item_buy_count": 0, "view_count": 22, "distinct_users": 21, "popularity_score": 25.0, "category_id": 982926}, {"item_id": 775348, "covisit": 7, "rank": 30, "item_total_events": 298, "item_buy_count": 0, "view_count": 288, "distinct_users": 293, "popularity_score": 316.0, "category_id": 339305}]}, {"user_id": 266762, "total_events": 96, "num_sessions": 16, "buy_count": 2, "top_category": 4825728, "candidates": [{"item_id": 2263630, "covisit": 23, "rank": 1, "item_total_events": 289, "item_buy_count": 0, "view_count": 280, "distinct_users": 281, "popularity_score": 299.0, "category_id": 4066962}, {"item_id": 4622270, "covisit": 20, "rank": 2, "item_total_events": 447, "item_buy_count": 1, "view_count": 424, "distinct_users": 426, "popularity_score": 488.0, "category_id": 1906712}, {"item_id": 1164931, "covisit": 20, "rank": 3, "item_total_events": 470, "item_buy_count": 0, "view_count": 431, "distinct_users": 446, "popularity_score": 529.0, "category_id": 3138705}, {"item_id": 2671601, "covisit": 17, "rank": 4, "item_total_events": 244, "item_buy_count": 0, "view_count": 231, "distinct_users": 238, "popularity_score": 263.0, "category_id": 3123784}, {"item_id": 3785251, "covisit": 17, "rank": 5, "item_total_events": 159, "item_buy_count": 0, "view_count": 145, "distinct_users": 154, "popularity_score": 179.0, "category_id": 1165503}, {"item_id": 600756, "covisit": 13, "rank": 6, "item_total_events": 261, "item_buy_count": 0, "view_count": 232, "distinct_users": 243, "popularity_score": 297.0, "category_id": 2228184}, {"item_id": 2426674, "covisit": 13, "rank": 7, "item_total_events": 82, "item_buy_count": 0, "view_count": 76, "distinct_users": 60, "popularity_score": 92.0, "category_id": 982926}, {"item_id": 1550635, "covisit": 12, "rank": 8, "item_total_events": 240, "item_buy_count": 1, "view_count": 234, "distinct_users": 237, "popularity_score": 251.0, "category_id": 3745824}, {"item_id": 2426697, "covisit": 12, "rank": 9, "item_total_events": 128, "item_buy_count": 0, "view_count": 116, "distinct_users": 121, "popularity_score": 145.0, "category_id": 3496816}, {"item_id": 1490574, "covisit": 12, "rank": 10, "item_total_events": 110, "item_buy_count": 0, "view_count": 106, "distinct_users": 105, "popularity_score": 115.0, "category_id": 3126258}, {"item_id": 735415, "covisit": 12, "rank": 11, "item_total_events": 298, "item_buy_count": 5, "view_count": 261, "distinct_users": 221, "popularity_score": 368.0, "category_id": 4756105}, {"item_id": 879245, "covisit": 12, "rank": 12, "item_total_events": 215, "item_buy_count": 0, "view_count": 205, "distinct_users": 209, "popularity_score": 227.0, "category_id": 3702593}, {"item_id": 3506150, "covisit": 11, "rank": 13, "item_total_events": 179, "item_buy_count": 0, "view_count": 178, "distinct_users": 177, "popularity_score": 181.0, "category_id": 1676308}, {"item_id": 2597539, "covisit": 11, "rank": 14, "item_total_events": 154, "item_buy_count": 0, "view_count": 146, "distinct_users": 143, "popularity_score": 166.0, "category_id": 3404739}, {"item_id": 3701586, "covisit": 11, "rank": 15, "item_total_events": 122, "item_buy_count": 0, "view_count": 117, "distinct_users": 122, "popularity_score": 128.0, "category_id": 2247787}, {"item_id": 2683360, "covisit": 10, "rank": 16, "item_total_events": 288, "item_buy_count": 0, "view_count": 281, "distinct_users": 264, "popularity_score": 296.0, "category_id": 3388914}, {"item_id": 86256, "covisit": 10, "rank": 17, "item_total_events": 272, "item_buy_count": 3, "view_count": 246, "distinct_users": 210, "popularity_score": 322.0, "category_id": 4756105}, {"item_id": 59883, "covisit": 10, "rank": 18, "item_total_events": 677, "item_buy_count": 1, "view_count": 648, "distinct_users": 656, "popularity_score": 728.0, "category_id": 4818107}, {"item_id": 2678768, "covisit": 10, "rank": 19, "item_total_events": 332, "item_buy_count": 0, "view_count": 319, "distinct_users": 300, "popularity_score": 351.0, "category_id": 4358294}, {"item_id": 568914, "covisit": 10, "rank": 20, "item_total_events": 154, "item_buy_count": 0, "view_count": 152, "distinct_users": 149, "popularity_score": 158.0, "category_id": 4212922}, {"item_id": 1385159, "covisit": 9, "rank": 21, "item_total_events": 57, "item_buy_count": 0, "view_count": 55, "distinct_users": 44, "popularity_score": 61.0, "category_id": 3607361}, {"item_id": 4189981, "covisit": 9, "rank": 22, "item_total_events": 41, "item_buy_count": 0, "view_count": 38, "distinct_users": 22, "popularity_score": 46.0, "category_id": 1108912}, {"item_id": 1816864, "covisit": 9, "rank": 23, "item_total_events": 28, "item_buy_count": 0, "view_count": 25, "distinct_users": 20, "popularity_score": 34.0, "category_id": 1108912}, {"item_id": 4529256, "covisit": 9, "rank": 24, "item_total_events": 211, "item_buy_count": 0, "view_count": 184, "distinct_users": 198, "popularity_score": 251.0, "category_id": 3844144}, {"item_id": 2353009, "covisit": 9, "rank": 25, "item_total_events": 502, "item_buy_count": 3, "view_count": 428, "distinct_users": 473, "popularity_score": 627.0, "category_id": 4048584}, {"item_id": 2453685, "covisit": 8, "rank": 26, "item_total_events": 654, "item_buy_count": 10, "view_count": 569, "distinct_users": 604, "popularity_score": 816.0, "category_id": 3664107}, {"item_id": 3183557, "covisit": 8, "rank": 27, "item_total_events": 355, "item_buy_count": 3, "view_count": 325, "distinct_users": 347, "popularity_score": 406.0, "category_id": 3277224}, {"item_id": 1808376, "covisit": 8, "rank": 28, "item_total_events": 24, "item_buy_count": 1, "view_count": 21, "distinct_users": 14, "popularity_score": 30.0, "category_id": 2355072}, {"item_id": 5133290, "covisit": 8, "rank": 29, "item_total_events": 74, "item_buy_count": 0, "view_count": 71, "distinct_users": 72, "popularity_score": 78.0, "category_id": 1615537}, {"item_id": 222876, "covisit": 8, "rank": 30, "item_total_events": 121, "item_buy_count": 2, "view_count": 104, "distinct_users": 114, "popularity_score": 153.0, "category_id": 1154246}]}, {"user_id": 989646, "total_events": 150, "num_sessions": 20, "buy_count": 1, "top_category": 4817527, "candidates": [{"item_id": 3600228, "covisit": 31, "rank": 1, "item_total_events": 186, "item_buy_count": 0, "view_count": 178, "distinct_users": 129, "popularity_score": 198.0, "category_id": 3607361}, {"item_id": 539970, "covisit": 31, "rank": 2, "item_total_events": 156, "item_buy_count": 0, "view_count": 153, "distinct_users": 107, "popularity_score": 162.0, "category_id": 3607361}, {"item_id": 344968, "covisit": 27, "rank": 3, "item_total_events": 225, "item_buy_count": 7, "view_count": 171, "distinct_users": 167, "popularity_score": 334.0, "category_id": 2735466}, {"item_id": 5147208, "covisit": 21, "rank": 4, "item_total_events": 127, "item_buy_count": 6, "view_count": 96, "distinct_users": 99, "popularity_score": 194.0, "category_id": 2735466}, {"item_id": 2560262, "covisit": 18, "rank": 5, "item_total_events": 512, "item_buy_count": 25, "view_count": 418, "distinct_users": 338, "popularity_score": 736.0, "category_id": 2735466}, {"item_id": 2973392, "covisit": 18, "rank": 6, "item_total_events": 58, "item_buy_count": 3, "view_count": 43, "distinct_users": 39, "popularity_score": 93.0, "category_id": 2735466}, {"item_id": 223790, "covisit": 18, "rank": 7, "item_total_events": 243, "item_buy_count": 10, "view_count": 210, "distinct_users": 186, "popularity_score": 323.0, "category_id": 1464116}, {"item_id": 2303234, "covisit": 17, "rank": 8, "item_total_events": 110, "item_buy_count": 3, "view_count": 95, "distinct_users": 85, "popularity_score": 141.0, "category_id": 2735466}, {"item_id": 4503852, "covisit": 16, "rank": 9, "item_total_events": 80, "item_buy_count": 2, "view_count": 70, "distinct_users": 59, "popularity_score": 100.0, "category_id": 2735466}, {"item_id": 751298, "covisit": 16, "rank": 10, "item_total_events": 137, "item_buy_count": 3, "view_count": 123, "distinct_users": 84, "popularity_score": 169.0, "category_id": 2735466}, {"item_id": 4678243, "covisit": 16, "rank": 11, "item_total_events": 122, "item_buy_count": 0, "view_count": 119, "distinct_users": 94, "popularity_score": 127.0, "category_id": 3607361}, {"item_id": 2771349, "covisit": 15, "rank": 12, "item_total_events": 103, "item_buy_count": 0, "view_count": 101, "distinct_users": 81, "popularity_score": 106.0, "category_id": 3607361}, {"item_id": 2601044, "covisit": 14, "rank": 13, "item_total_events": 255, "item_buy_count": 17, "view_count": 208, "distinct_users": 177, "popularity_score": 378.0, "category_id": 2735466}, {"item_id": 2390482, "covisit": 14, "rank": 14, "item_total_events": 81, "item_buy_count": 0, "view_count": 78, "distinct_users": 55, "popularity_score": 84.0, "category_id": 3607361}, {"item_id": 3031354, "covisit": 14, "rank": 15, "item_total_events": 819, "item_buy_count": 37, "view_count": 691, "distinct_users": 579, "popularity_score": 1129.0, "category_id": 2735466}, {"item_id": 3148749, "covisit": 13, "rank": 16, "item_total_events": 259, "item_buy_count": 1, "view_count": 245, "distinct_users": 175, "popularity_score": 285.0, "category_id": 3607361}, {"item_id": 599464, "covisit": 12, "rank": 17, "item_total_events": 57, "item_buy_count": 2, "view_count": 48, "distinct_users": 49, "popularity_score": 76.0, "category_id": 2735466}, {"item_id": 2384772, "covisit": 12, "rank": 18, "item_total_events": 106, "item_buy_count": 3, "view_count": 89, "distinct_users": 74, "popularity_score": 144.0, "category_id": 1464116}, {"item_id": 4782817, "covisit": 12, "rank": 19, "item_total_events": 83, "item_buy_count": 1, "view_count": 70, "distinct_users": 62, "popularity_score": 106.0, "category_id": 2735466}, {"item_id": 931748, "covisit": 11, "rank": 20, "item_total_events": 125, "item_buy_count": 1, "view_count": 117, "distinct_users": 85, "popularity_score": 140.0, "category_id": 3607361}, {"item_id": 1891373, "covisit": 11, "rank": 21, "item_total_events": 97, "item_buy_count": 4, "view_count": 73, "distinct_users": 60, "popularity_score": 148.0, "category_id": 2735466}, {"item_id": 158929, "covisit": 10, "rank": 22, "item_total_events": 145, "item_buy_count": 0, "view_count": 133, "distinct_users": 90, "popularity_score": 162.0, "category_id": 3607361}, {"item_id": 410375, "covisit": 10, "rank": 23, "item_total_events": 58, "item_buy_count": 0, "view_count": 52, "distinct_users": 33, "popularity_score": 69.0, "category_id": 3607361}, {"item_id": 11517, "covisit": 10, "rank": 24, "item_total_events": 141, "item_buy_count": 13, "view_count": 95, "distinct_users": 107, "popularity_score": 253.0, "category_id": 2735466}, {"item_id": 1424635, "covisit": 10, "rank": 25, "item_total_events": 22, "item_buy_count": 0, "view_count": 16, "distinct_users": 20, "popularity_score": 33.0, "category_id": 2735466}, {"item_id": 3030823, "covisit": 10, "rank": 26, "item_total_events": 83, "item_buy_count": 0, "view_count": 80, "distinct_users": 72, "popularity_score": 88.0, "category_id": 3607361}, {"item_id": 3024591, "covisit": 9, "rank": 27, "item_total_events": 21, "item_buy_count": 0, "view_count": 21, "distinct_users": 17, "popularity_score": 21.0, "category_id": 3607361}, {"item_id": 1399650, "covisit": 9, "rank": 28, "item_total_events": 171, "item_buy_count": 4, "view_count": 136, "distinct_users": 142, "popularity_score": 242.0, "category_id": 2735466}, {"item_id": 664756, "covisit": 8, "rank": 29, "item_total_events": 214, "item_buy_count": 1, "view_count": 197, "distinct_users": 176, "popularity_score": 241.0, "category_id": 4756105}, {"item_id": 1402604, "covisit": 8, "rank": 30, "item_total_events": 498, "item_buy_count": 14, "view_count": 432, "distinct_users": 329, "popularity_score": 641.0, "category_id": 982926}]}, {"user_id": 537778, "total_events": 235, "num_sessions": 48, "buy_count": 3, "top_category": 2678261, "candidates": [{"item_id": 205667, "covisit": 5, "rank": 1, "item_total_events": 6, "item_buy_count": 0, "view_count": 5, "distinct_users": 1, "popularity_score": 8.0, "category_id": 3269713}, {"item_id": 4624444, "covisit": 3, "rank": 2, "item_total_events": 9, "item_buy_count": 0, "view_count": 8, "distinct_users": 6, "popularity_score": 11.0, "category_id": 1014564}, {"item_id": 3562236, "covisit": 3, "rank": 3, "item_total_events": 4, "item_buy_count": 0, "view_count": 2, "distinct_users": 3, "popularity_score": 7.0, "category_id": 331892}, {"item_id": 1633206, "covisit": 2, "rank": 4, "item_total_events": 4, "item_buy_count": 0, "view_count": 3, "distinct_users": 3, "popularity_score": 5.0, "category_id": 4476428}, {"item_id": 2199135, "covisit": 2, "rank": 5, "item_total_events": 6, "item_buy_count": 0, "view_count": 6, "distinct_users": 2, "popularity_score": 6.0, "category_id": 2890111}, {"item_id": 1666163, "covisit": 2, "rank": 6, "item_total_events": 6, "item_buy_count": 0, "view_count": 5, "distinct_users": 4, "popularity_score": 7.0, "category_id": 4882154}, {"item_id": 791509, "covisit": 2, "rank": 7, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 2, "popularity_score": 3.0, "category_id": 3100520}, {"item_id": 2107830, "covisit": 2, "rank": 8, "item_total_events": 4, "item_buy_count": 0, "view_count": 3, "distinct_users": 1, "popularity_score": 5.0, "category_id": 4688770}, {"item_id": 2308778, "covisit": 2, "rank": 9, "item_total_events": 13, "item_buy_count": 0, "view_count": 11, "distinct_users": 8, "popularity_score": 16.0, "category_id": 2890111}, {"item_id": 3194322, "covisit": 2, "rank": 10, "item_total_events": 8, "item_buy_count": 0, "view_count": 6, "distinct_users": 6, "popularity_score": 11.0, "category_id": 2890111}, {"item_id": 3776166, "covisit": 2, "rank": 11, "item_total_events": 11, "item_buy_count": 0, "view_count": 10, "distinct_users": 1, "popularity_score": 12.0, "category_id": 4476428}, {"item_id": 4002914, "covisit": 2, "rank": 12, "item_total_events": 17, "item_buy_count": 0, "view_count": 17, "distinct_users": 16, "popularity_score": 17.0, "category_id": 2890111}, {"item_id": 1171442, "covisit": 2, "rank": 13, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 3, "popularity_score": 3.0, "category_id": 2890111}, {"item_id": 1174768, "covisit": 2, "rank": 14, "item_total_events": 3, "item_buy_count": 0, "view_count": 2, "distinct_users": 1, "popularity_score": 5.0, "category_id": 142492}, {"item_id": 2338154, "covisit": 2, "rank": 15, "item_total_events": 9, "item_buy_count": 0, "view_count": 8, "distinct_users": 3, "popularity_score": 10.0, "category_id": 4476428}, {"item_id": 3148673, "covisit": 2, "rank": 16, "item_total_events": 12, "item_buy_count": 0, "view_count": 11, "distinct_users": 1, "popularity_score": 13.0, "category_id": 4476428}, {"item_id": 4522796, "covisit": 2, "rank": 17, "item_total_events": 10, "item_buy_count": 0, "view_count": 10, "distinct_users": 9, "popularity_score": 10.0, "category_id": 4688770}, {"item_id": 542673, "covisit": 2, "rank": 18, "item_total_events": 8, "item_buy_count": 0, "view_count": 8, "distinct_users": 1, "popularity_score": 8.0, "category_id": 2890111}, {"item_id": 2445581, "covisit": 2, "rank": 19, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 1, "popularity_score": 3.0, "category_id": 4476428}, {"item_id": 3660372, "covisit": 1, "rank": 20, "item_total_events": 1, "item_buy_count": 0, "view_count": 1, "distinct_users": 1, "popularity_score": 1.0, "category_id": 4476428}, {"item_id": 3976172, "covisit": 1, "rank": 21, "item_total_events": 12, "item_buy_count": 1, "view_count": 11, "distinct_users": 12, "popularity_score": 16.0, "category_id": 4181361}, {"item_id": 4407444, "covisit": 1, "rank": 22, "item_total_events": 2, "item_buy_count": 0, "view_count": 2, "distinct_users": 2, "popularity_score": 2.0, "category_id": 1026507}, {"item_id": 4595573, "covisit": 1, "rank": 23, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 2, "popularity_score": 3.0, "category_id": 2812445}, {"item_id": 1866283, "covisit": 1, "rank": 24, "item_total_events": 242, "item_buy_count": 3, "view_count": 228, "distinct_users": 169, "popularity_score": 271.0, "category_id": 2096639}, {"item_id": 2878902, "covisit": 1, "rank": 25, "item_total_events": 7, "item_buy_count": 0, "view_count": 6, "distinct_users": 6, "popularity_score": 9.0, "category_id": 1207887}, {"item_id": 3148799, "covisit": 1, "rank": 26, "item_total_events": 26, "item_buy_count": 0, "view_count": 26, "distinct_users": 23, "popularity_score": 26.0, "category_id": 2188684}, {"item_id": 3148818, "covisit": 1, "rank": 27, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 3, "popularity_score": 3.0, "category_id": 1569885}, {"item_id": 3209798, "covisit": 1, "rank": 28, "item_total_events": 5, "item_buy_count": 0, "view_count": 5, "distinct_users": 4, "popularity_score": 5.0, "category_id": 3459125}, {"item_id": 3400549, "covisit": 1, "rank": 29, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 3, "popularity_score": 3.0, "category_id": 2188684}, {"item_id": 65698, "covisit": 1, "rank": 30, "item_total_events": 2, "item_buy_count": 0, "view_count": 2, "distinct_users": 1, "popularity_score": 2.0, "category_id": 314328}]}, {"user_id": 679230, "total_events": 351, "num_sessions": 18, "buy_count": 3, "top_category": 4801426, "candidates": [{"item_id": 2955846, "covisit": 5, "rank": 1, "item_total_events": 96, "item_buy_count": 15, "view_count": 74, "distinct_users": 58, "popularity_score": 168.0, "category_id": 4919077}, {"item_id": 2941324, "covisit": 3, "rank": 2, "item_total_events": 5, "item_buy_count": 0, "view_count": 4, "distinct_users": 5, "popularity_score": 6.0, "category_id": 1859277}, {"item_id": 4475508, "covisit": 3, "rank": 3, "item_total_events": 35, "item_buy_count": 1, "view_count": 28, "distinct_users": 32, "popularity_score": 48.0, "category_id": 4633953}, {"item_id": 813121, "covisit": 2, "rank": 4, "item_total_events": 95, "item_buy_count": 0, "view_count": 87, "distinct_users": 72, "popularity_score": 108.0, "category_id": 4801426}, {"item_id": 3023154, "covisit": 2, "rank": 5, "item_total_events": 6, "item_buy_count": 0, "view_count": 5, "distinct_users": 4, "popularity_score": 8.0, "category_id": 4633953}, {"item_id": 3238649, "covisit": 2, "rank": 6, "item_total_events": 5, "item_buy_count": 1, "view_count": 3, "distinct_users": 2, "popularity_score": 11.0, "category_id": 3673501}, {"item_id": 35726, "covisit": 2, "rank": 7, "item_total_events": 43, "item_buy_count": 0, "view_count": 38, "distinct_users": 37, "popularity_score": 51.0, "category_id": 2735466}, {"item_id": 3270192, "covisit": 2, "rank": 8, "item_total_events": 34, "item_buy_count": 1, "view_count": 29, "distinct_users": 26, "popularity_score": 45.0, "category_id": 4357323}, {"item_id": 4437850, "covisit": 2, "rank": 9, "item_total_events": 24, "item_buy_count": 0, "view_count": 22, "distinct_users": 20, "popularity_score": 27.0, "category_id": 4357323}, {"item_id": 1928878, "covisit": 2, "rank": 10, "item_total_events": 65, "item_buy_count": 5, "view_count": 54, "distinct_users": 50, "popularity_score": 95.0, "category_id": 4919077}, {"item_id": 56548, "covisit": 2, "rank": 11, "item_total_events": 35, "item_buy_count": 1, "view_count": 31, "distinct_users": 25, "popularity_score": 45.0, "category_id": 4276787}, {"item_id": 566879, "covisit": 2, "rank": 12, "item_total_events": 93, "item_buy_count": 1, "view_count": 79, "distinct_users": 78, "popularity_score": 120.0, "category_id": 2735466}, {"item_id": 3088501, "covisit": 2, "rank": 13, "item_total_events": 2, "item_buy_count": 0, "view_count": 2, "distinct_users": 2, "popularity_score": 2.0, "category_id": 4633953}, {"item_id": 4251453, "covisit": 2, "rank": 14, "item_total_events": 30, "item_buy_count": 0, "view_count": 29, "distinct_users": 27, "popularity_score": 32.0, "category_id": 3607361}, {"item_id": 81670, "covisit": 1, "rank": 15, "item_total_events": 7, "item_buy_count": 0, "view_count": 7, "distinct_users": 5, "popularity_score": 7.0, "category_id": 2131531}, {"item_id": 136300, "covisit": 1, "rank": 16, "item_total_events": 24, "item_buy_count": 0, "view_count": 21, "distinct_users": 21, "popularity_score": 30.0, "category_id": 4145813}, {"item_id": 512088, "covisit": 1, "rank": 17, "item_total_events": 1, "item_buy_count": 0, "view_count": 1, "distinct_users": 1, "popularity_score": 1.0, "category_id": 4919077}, {"item_id": 565611, "covisit": 1, "rank": 18, "item_total_events": 79, "item_buy_count": 1, "view_count": 76, "distinct_users": 47, "popularity_score": 87.0, "category_id": 3607361}, {"item_id": 696054, "covisit": 1, "rank": 19, "item_total_events": 12, "item_buy_count": 0, "view_count": 10, "distinct_users": 8, "popularity_score": 16.0, "category_id": 4801426}, {"item_id": 1418114, "covisit": 1, "rank": 20, "item_total_events": 43, "item_buy_count": 2, "view_count": 33, "distinct_users": 32, "popularity_score": 66.0, "category_id": 4919077}, {"item_id": 1421115, "covisit": 1, "rank": 21, "item_total_events": 1, "item_buy_count": 0, "view_count": 1, "distinct_users": 1, "popularity_score": 1.0, "category_id": 1464116}, {"item_id": 1944446, "covisit": 1, "rank": 22, "item_total_events": 135, "item_buy_count": 1, "view_count": 116, "distinct_users": 102, "popularity_score": 168.0, "category_id": 4181361}, {"item_id": 2008710, "covisit": 1, "rank": 23, "item_total_events": 168, "item_buy_count": 0, "view_count": 154, "distinct_users": 144, "popularity_score": 193.0, "category_id": 982926}, {"item_id": 2044465, "covisit": 1, "rank": 24, "item_total_events": 2, "item_buy_count": 0, "view_count": 2, "distinct_users": 2, "popularity_score": 2.0, "category_id": 4801426}, {"item_id": 2248116, "covisit": 1, "rank": 25, "item_total_events": 54, "item_buy_count": 2, "view_count": 48, "distinct_users": 39, "popularity_score": 69.0, "category_id": 2495340}, {"item_id": 2359477, "covisit": 1, "rank": 26, "item_total_events": 3, "item_buy_count": 0, "view_count": 2, "distinct_users": 2, "popularity_score": 5.0, "category_id": 800581}, {"item_id": 2395215, "covisit": 1, "rank": 27, "item_total_events": 6, "item_buy_count": 0, "view_count": 6, "distinct_users": 4, "popularity_score": 6.0, "category_id": 2945933}, {"item_id": 2696802, "covisit": 1, "rank": 28, "item_total_events": 86, "item_buy_count": 0, "view_count": 74, "distinct_users": 68, "popularity_score": 107.0, "category_id": 1859277}, {"item_id": 3550177, "covisit": 1, "rank": 29, "item_total_events": 6, "item_buy_count": 0, "view_count": 4, "distinct_users": 4, "popularity_score": 10.0, "category_id": 1320293}, {"item_id": 3621848, "covisit": 1, "rank": 30, "item_total_events": 13, "item_buy_count": 0, "view_count": 12, "distinct_users": 12, "popularity_score": 14.0, "category_id": 4801426}]}, {"user_id": 614583, "total_events": 424, "num_sessions": 20, "buy_count": 58, "top_category": 1231891, "candidates": [{"item_id": 2263630, "covisit": 6, "rank": 1, "item_total_events": 289, "item_buy_count": 0, "view_count": 280, "distinct_users": 281, "popularity_score": 299.0, "category_id": 4066962}, {"item_id": 424424, "covisit": 6, "rank": 2, "item_total_events": 63, "item_buy_count": 0, "view_count": 59, "distinct_users": 61, "popularity_score": 69.0, "category_id": 4244990}, {"item_id": 568914, "covisit": 5, "rank": 3, "item_total_events": 154, "item_buy_count": 0, "view_count": 152, "distinct_users": 149, "popularity_score": 158.0, "category_id": 4212922}, {"item_id": 3766115, "covisit": 5, "rank": 4, "item_total_events": 184, "item_buy_count": 0, "view_count": 162, "distinct_users": 174, "popularity_score": 217.0, "category_id": 3788576}, {"item_id": 1831842, "covisit": 5, "rank": 5, "item_total_events": 85, "item_buy_count": 0, "view_count": 84, "distinct_users": 83, "popularity_score": 87.0, "category_id": 801221}, {"item_id": 1889043, "covisit": 5, "rank": 6, "item_total_events": 87, "item_buy_count": 0, "view_count": 87, "distinct_users": 87, "popularity_score": 87.0, "category_id": 1125862}, {"item_id": 998153, "covisit": 4, "rank": 7, "item_total_events": 370, "item_buy_count": 3, "view_count": 326, "distinct_users": 333, "popularity_score": 452.0, "category_id": 3277224}, {"item_id": 59883, "covisit": 4, "rank": 8, "item_total_events": 677, "item_buy_count": 1, "view_count": 648, "distinct_users": 656, "popularity_score": 728.0, "category_id": 4818107}, {"item_id": 2374520, "covisit": 4, "rank": 9, "item_total_events": 73, "item_buy_count": 2, "view_count": 65, "distinct_users": 71, "popularity_score": 90.0, "category_id": 3563906}, {"item_id": 357565, "covisit": 4, "rank": 10, "item_total_events": 115, "item_buy_count": 0, "view_count": 105, "distinct_users": 105, "popularity_score": 130.0, "category_id": 4576874}, {"item_id": 879245, "covisit": 4, "rank": 11, "item_total_events": 215, "item_buy_count": 0, "view_count": 205, "distinct_users": 209, "popularity_score": 227.0, "category_id": 3702593}, {"item_id": 2161188, "covisit": 4, "rank": 12, "item_total_events": 350, "item_buy_count": 0, "view_count": 334, "distinct_users": 342, "popularity_score": 369.0, "category_id": 3807763}, {"item_id": 5088298, "covisit": 4, "rank": 13, "item_total_events": 47, "item_buy_count": 0, "view_count": 39, "distinct_users": 45, "popularity_score": 59.0, "category_id": 1872294}, {"item_id": 775348, "covisit": 4, "rank": 14, "item_total_events": 298, "item_buy_count": 0, "view_count": 288, "distinct_users": 293, "popularity_score": 316.0, "category_id": 339305}, {"item_id": 1097360, "covisit": 4, "rank": 15, "item_total_events": 122, "item_buy_count": 1, "view_count": 105, "distinct_users": 116, "popularity_score": 147.0, "category_id": 3277224}, {"item_id": 3848072, "covisit": 4, "rank": 16, "item_total_events": 89, "item_buy_count": 0, "view_count": 86, "distinct_users": 86, "popularity_score": 93.0, "category_id": 3807763}, {"item_id": 4011417, "covisit": 4, "rank": 17, "item_total_events": 267, "item_buy_count": 1, "view_count": 252, "distinct_users": 262, "popularity_score": 290.0, "category_id": 1620537}, {"item_id": 1952529, "covisit": 4, "rank": 18, "item_total_events": 230, "item_buy_count": 1, "view_count": 205, "distinct_users": 203, "popularity_score": 271.0, "category_id": 2013232}, {"item_id": 3274614, "covisit": 4, "rank": 19, "item_total_events": 203, "item_buy_count": 0, "view_count": 195, "distinct_users": 199, "popularity_score": 215.0, "category_id": 2296439}, {"item_id": 2425152, "covisit": 3, "rank": 20, "item_total_events": 4, "item_buy_count": 0, "view_count": 3, "distinct_users": 1, "popularity_score": 6.0, "category_id": 2131531}, {"item_id": 1584550, "covisit": 3, "rank": 21, "item_total_events": 243, "item_buy_count": 0, "view_count": 236, "distinct_users": 236, "popularity_score": 251.0, "category_id": 339305}, {"item_id": 2505790, "covisit": 3, "rank": 22, "item_total_events": 68, "item_buy_count": 1, "view_count": 62, "distinct_users": 67, "popularity_score": 80.0, "category_id": 339124}, {"item_id": 2171512, "covisit": 3, "rank": 23, "item_total_events": 99, "item_buy_count": 0, "view_count": 99, "distinct_users": 87, "popularity_score": 99.0, "category_id": 3826089}, {"item_id": 2965545, "covisit": 3, "rank": 24, "item_total_events": 149, "item_buy_count": 0, "view_count": 144, "distinct_users": 142, "popularity_score": 155.0, "category_id": 903158}, {"item_id": 1164931, "covisit": 3, "rank": 25, "item_total_events": 470, "item_buy_count": 0, "view_count": 431, "distinct_users": 446, "popularity_score": 529.0, "category_id": 3138705}, {"item_id": 1284489, "covisit": 3, "rank": 26, "item_total_events": 74, "item_buy_count": 0, "view_count": 67, "distinct_users": 73, "popularity_score": 86.0, "category_id": 3277224}, {"item_id": 2459513, "covisit": 3, "rank": 27, "item_total_events": 177, "item_buy_count": 2, "view_count": 155, "distinct_users": 163, "popularity_score": 216.0, "category_id": 2158079}, {"item_id": 3298169, "covisit": 3, "rank": 28, "item_total_events": 75, "item_buy_count": 0, "view_count": 72, "distinct_users": 69, "popularity_score": 80.0, "category_id": 4576874}, {"item_id": 3892591, "covisit": 3, "rank": 29, "item_total_events": 3, "item_buy_count": 0, "view_count": 3, "distinct_users": 1, "popularity_score": 3.0, "category_id": 1320530}, {"item_id": 2932475, "covisit": 3, "rank": 30, "item_total_events": 62, "item_buy_count": 0, "view_count": 62, "distinct_users": 60, "popularity_score": 62.0, "category_id": 1963052}]}], "feature_cols": ["total_events", "num_sessions", "buy_count", "item_total_events", "item_buy_count", "view_count", "distinct_users", "popularity_score"], "stats": {"users_total": 49221, "items_total": 972562, "candidate_rows": 2425426}};
+const IMPORTANCE = [['total_events', 1469, 'u'], ['num_sessions', 937, 'u'], ['popularity_score', 926, 'it'], ['buy_count', 622, 'u'], ['distinct_users', 530, 'it'], ['view_count', 517, 'it'], ['item_buy_count', 500, 'it'], ['item_total_events', 499, 'it']];
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let session = null, cur = 0, order = 'cov', scores = null, inputs = null;
+const AV = ['#ff5a36', '#0ea5a0', '#6d5efc', '#f59e0b', '#ec4899', '#14b8a6', '#8b5cf6', '#ef4444'];
+
+function hue(n) { let h = n % 360; return h; }
+function art(cat, item) {
+  const h = hue(cat * 0.6180339887 * 360 | 0), h2 = (h + 40) % 360, r = item % 5;
+  const shapes = [
+    `<circle cx="50" cy="52" r="26" fill="hsl(${h2} 70% 92%)"/>`,
+    `<rect x="26" y="26" width="48" height="48" rx="10" fill="hsl(${h2} 70% 92%)" transform="rotate(12 50 50)"/>`,
+    `<path d="M50 22 L78 74 H22 Z" fill="hsl(${h2} 70% 92%)"/>`,
+    `<rect x="22" y="38" width="56" height="26" rx="13" fill="hsl(${h2} 70% 92%)"/>`,
+    `<circle cx="38" cy="50" r="16" fill="hsl(${h2} 70% 92%)"/><circle cx="62" cy="50" r="16" fill="hsl(${h2} 70% 85%)"/>`,
+  ];
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="hsl(${h} 62% 58%)"/>${shapes[r]}</svg>`;
+}
+
+// shoppers
+DATA.users.forEach((u, i) => {
+  const b = document.createElement('button'); b.className = 'shopper'; b.dataset.i = i;
+  const kind = u.buy_count >= 20 ? 'heavy buyer' : u.total_events < 30 ? 'light browser' : u.total_events > 300 ? 'power browser' : 'regular';
+  b.innerHTML = `<div class="av" style="background:${AV[i % AV.length]}">${String(u.user_id).slice(-2)}</div><b>#${u.user_id}</b><span>${u.total_events} events · ${u.buy_count} buys</span><span>${kind}</span>`;
+  b.onclick = () => pick(i);
+  $('shoppers').appendChild(b);
+});
+
+function setWhatIf(u) {
+  $('wE').value = u.total_events; $('wS').value = u.num_sessions; $('wB').value = u.buy_count; labels();
+}
+function labels() { $('wEv').textContent = $('wE').value; $('wSv').textContent = $('wS').value; $('wBv').textContent = $('wB').value; }
+
+async function pick(i) {
+  cur = i; baseOrder = null; const u = DATA.users[i];
+  document.querySelectorAll('.shopper').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+  $('pname').textContent = `Shopper #${u.user_id}`; $('pe').textContent = u.total_events; $('ps').textContent = u.num_sessions; $('pb').textContent = u.buy_count;
+  setWhatIf(u);
+  buildTiles(u);
+  await rescore(true);
+}
+
+function buildTiles(u) {
+  const g = $('grid'); g.replaceChildren();
+  u.candidates.forEach((c, idx) => {
+    const t = document.createElement('div'); t.className = 'tile'; t.dataset.idx = idx;
+    t.innerHTML = `<div class="art">${art(c.category_id, c.item_id)}<span class="pos">#${c.rank}</span><span class="mv"></span></div><div class="tid">Item ${c.item_id}</div><div class="tcat">Cat ${c.category_id} · pop ${Math.round(c.popularity_score)}</div><div class="sbar"><i></i></div>`;
+    t.title = `Item ${c.item_id} · category ${c.category_id}\nco-visitation weight ${c.covisit} · ${c.item_total_events} events · ${c.item_buy_count} buys · ${c.distinct_users} users`;
+    g.appendChild(t);
+  });
+}
+
+async function score(u, ov) {
+  const X = new Float32Array(u.candidates.length * 8);
+  u.candidates.forEach((c, i) => X.set([ov.e, ov.s, ov.b, c.item_total_events, c.item_buy_count, c.view_count, c.distinct_users, c.popularity_score], i * 8));
+  const out = await session.run({ input: new ort.Tensor('float32', X, [u.candidates.length, 8]) });
+  const p = out.probabilities.data;
+  return u.candidates.map((_, i) => p[i * 2 + 1]);
+}
+
+let baseOrder = null;
+async function rescore(animate) {
+  const u = DATA.users[cur];
+  if (!session) return;
+  scores = await score(u, { e: +$('wE').value, s: +$('wS').value, b: +$('wB').value });
+  const ord = u.candidates.map((_, i) => i).sort((a, b) => scores[b] - scores[a] || u.candidates[a].rank - u.candidates[b].rank);
+  const real = +$('wE').value === u.total_events && +$('wS').value === u.num_sessions && +$('wB').value === u.buy_count;
+  if (real || !baseOrder) baseOrder = ord;
+  $('wAvg').textContent = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(3);
+  $('wMoved').textContent = ord.filter((idx, pos) => baseOrder[pos] !== idx).length + ' / ' + ord.length;
+  layout(animate);
+}
+
+function layout(animate) {
+  const u = DATA.users[cur], g = $('grid');
+  const tiles = [...g.children];
+  const first = new Map(tiles.map(t => [t, t.getBoundingClientRect()]));
+  const idxs = u.candidates.map((_, i) => i);
+  const modelOrder = scores ? [...idxs].sort((a, b) => scores[b] - scores[a] || u.candidates[a].rank - u.candidates[b].rank) : idxs;
+  const seq = order === 'mod' && scores ? modelOrder : idxs;
+  const modelPos = new Map(modelOrder.map((idx, pos) => [idx, pos]));
+  seq.forEach((idx, pos) => {
+    const t = tiles.find(x => +x.dataset.idx === idx); g.appendChild(t);
+    const inTop = pos < 10;
+    t.classList.toggle('top', inTop && order === 'mod');
+    t.classList.toggle('dim', order === 'mod' && !inTop);
+    t.querySelector('.pos').textContent = '#' + (pos + 1);
+    const mv = t.querySelector('.mv');
+    if (order === 'mod' && scores) {
+      const d = u.candidates[idx].rank - 1 - modelPos.get(idx);
+      mv.textContent = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '•'; mv.className = 'mv ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
+    } else { mv.textContent = ''; mv.className = 'mv'; }
+    t.querySelector('.sbar i').style.width = scores ? (scores[idx] * 100).toFixed(1) + '%' : '0';
+    t.title = t.title.split('\nmodel')[0] + (scores ? `\nmodel score ${scores[idx].toFixed(4)}` : '');
+  });
+  if (animate && !reduce) {
+    tiles.forEach(t => {
+      const a = first.get(t), b = t.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (!dx && !dy) return;
+      t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+}
+
+function setOrder(o) { order = o; $('oCov').setAttribute('aria-pressed', o === 'cov'); $('oMod').setAttribute('aria-pressed', o === 'mod'); layout(true); }
+$('oCov').onclick = () => setOrder('cov');
+$('oMod').onclick = () => setOrder('mod');
+let pending;
+['wE', 'wS', 'wB'].forEach(id => $(id).oninput = () => { labels(); clearTimeout(pending); pending = setTimeout(() => rescore(true), 60); });
+$('wReset').onclick = () => { setWhatIf(DATA.users[cur]); rescore(true); };
+
+// importance + popularity insight
+const maxImp = IMPORTANCE[0][1];
+$('imp').innerHTML = IMPORTANCE.map(([n, v, k]) => `<div><span>${n}</span><i class="${k}" style="width:${(100 * v / maxImp).toFixed(1)}%"></i><em>${v}</em></div>`).join('');
+
+async function popInsight() {
+  const rows = [];
+  for (const u of DATA.users) {
+    const p = await score(u, { e: u.total_events, s: u.num_sessions, b: u.buy_count });
+    const hi = [], lo = [];
+    u.candidates.forEach((c, i) => (p[i] > 0.5 ? hi : lo).push(c.popularity_score));
+    const med = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
+    rows.push([u.user_id, med(hi), med(lo)]);
+  }
+  const max = Math.max(...rows.flatMap(r => [r[1] || 0, r[2] || 0]));
+  $('pops').innerHTML += rows.map(([id, h, l]) => `<div><span>#${id}</span><span style="display:flex;gap:6px;align-items:center"><i style="width:${(100 * (h || 0) / max).toFixed(0)}%;background:#ff8a6b"></i>${h == null ? '—' : Math.round(h)}</span><span style="display:flex;gap:6px;align-items:center"><i style="width:${(100 * (l || 0) / max).toFixed(0)}%;background:#7f86ad"></i>${l == null ? '—' : Math.round(l)}</span></div>`).join('');
+}
+
+// counters + latency bars on view
+function countUp(el) {
+  const target = +el.dataset.count, t0 = performance.now(), dur = reduce ? 0 : 1400;
+  const tick = t => { const k = dur ? Math.min(1, (t - t0) / dur) : 1; el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  if (e.target.dataset.count) countUp(e.target);
+  if (e.target.classList.contains('lat')) e.target.querySelectorAll('.tr i').forEach(i => i.style.width = (100 * i.dataset.v / +e.target.dataset.max) + '%');
+  io.unobserve(e.target);
+}), { threshold: 0.3 }) : null;
+document.querySelectorAll('[data-count], .lat').forEach(el => io ? io.observe(el) : (el.dataset.count ? (el.textContent = (+el.dataset.count).toLocaleString()) : el.querySelectorAll('.tr i').forEach(i => i.style.width = (100 * i.dataset.v / 22) + '%')));
+
+async function boot() {
+  pick(3);
+  try {
+    session = await ort.InferenceSession.create('ranker_model.onnx', { executionProviders: ['wasm'] });
+    $('status').innerHTML = '<span style="color:var(--teal)">●</span> ONNX ranker loaded · scoring in your browser';
+    await rescore(false);
+    setTimeout(() => setOrder('mod'), reduce ? 0 : 700);
+    popInsight();
+  } catch (err) {
+    $('status').textContent = 'Could not load the model: ' + err.message;
+  }
+}
+boot();
+</script>
+</body>
+</html>

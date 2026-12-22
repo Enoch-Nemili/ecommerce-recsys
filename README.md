@@ -8,6 +8,8 @@
 ![Java](https://img.shields.io/badge/Java-17%20Spring%20Boot-orange)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
+**[▶ Try the live demo](https://enoch-nemili.github.io/ecommerce-recsys/)**: pick a real shopper and watch the trained ranker re-order their candidates live in your browser via ONNX.
+
 An end-to-end recommendation system built on real e-commerce clickstream data — covering the full path from raw event data to a live, load-tested serving API: offline data pipelines, candidate generation, a trained ranking model, real-time streaming feature updates, product search, and observability.
 
 Built as a systems/infrastructure-focused project: the emphasis throughout is on **data pipelines, storage, and serving performance**, not on state-of-the-art modeling.
