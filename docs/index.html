@@ -8,19 +8,14 @@
 <meta property="og:title" content="E-Commerce RecSys — clickstream to a 2 ms recommendation API">
 <meta property="og:image" content="https://enoch-nemili.github.io/ecommerce-recsys/social-preview.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/theme.css">
 </head>
 <body>
-<nav><div class="wrap"><a class="logo" href="#"><b>R</b>E-Commerce RecSys</a><div class="nl"><a href="#live">Live ranker</a><a href="#learned">What it learned</a><a href="#serving">Serving</a><a href="https://github.com/Enoch-Nemili/ecommerce-recsys">GitHub ↗</a></div></div></nav>
-
-<main class="wrap">
-  <header class="hero">
-    <span class="chip">PySpark · LightGBM · ONNX · Redis · Spring Boot</span>
-    <h1>From 5 million clicks to a ranked shelf in <span class="c">2 ms</span>.</h1>
-    <p>An end-to-end recommendation system on real Taobao clickstream data: Spark pipelines, co-visitation candidates, a trained ranker exported to ONNX, a Java serving API, streaming updates and load tests.</p>
-    <a class="btn p" href="#live">▶ Rank a real shopper</a> <a class="btn" href="https://github.com/Enoch-Nemili/ecommerce-recsys">Read the code</a>
-    <div class="flow">
+<nav class="topnav" aria-label="Page"><a class="me" href="https://enoch-nemili.github.io/">Enoch Das Nemili</a><div><a href="#live">The real ranker</a><a href="#learned">What it learned</a><a href="#serving">Speed</a><a class="gh" href="https://github.com/Enoch-Nemili/ecommerce-recsys">GitHub</a></div></nav>
+<header class="shop"><div class="top-hero"><div><h1>The shop that <span class="c">rearranges itself</span></h1><p>I trained a system on 5 million real shopping clicks to guess what people want next. This little shop shows the idea.</p><p id="shop-say" aria-live="polite">Tap anything you like. The shelf rearranges around it.</p><div class="row"><a href="#live">Try the real model</a><button type="button" id="shop-reset">Start over</button></div></div><div class="shelf12" id="shelf12"></div></div></header>
+<main class="wrap"><div class="flow">
       <div class="fstep"><small>Raw events</small><b data-count="4991875">0</b><span>clicks, carts, favs, buys</span></div>
       <div class="fstep"><small>Shoppers</small><b data-count="49222">0</b><span>5% user sample</span></div>
       <div class="fstep"><small>Items</small><b data-count="972562">0</b><span>features in Redis</span></div>
@@ -28,8 +23,6 @@
       <div class="fstep"><small>Ranker</small><b>0.954</b><span>AUC · Recall@10 0.948</span></div>
       <div class="fstep"><small>Serving</small><b>2 ms</b><span>p50 /recommend latency</span></div>
     </div>
-  </header>
-
   <section id="live">
     <div class="k">01 · Live ranker</div>
     <h2>Pick a shopper. The real model ranks their shelf.</h2>
@@ -110,6 +103,7 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.min.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/hero.js"></script>
 <script src="https://enoch-nemili.github.io/projects.js" defer></script>
 </body>
 </html>
