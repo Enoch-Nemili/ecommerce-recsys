@@ -1,6 +1,15 @@
-![E-Commerce RecSys](docs/social-preview.png)
+<!-- top -->
+<a href="https://enoch-nemili.github.io/ecommerce-recsys/"><img src="docs/social-preview.png" alt="E-Commerce RecSys" width="100%"></a>
 
-# E-Commerce Recommendation System
+# E-Commerce RecSys
+
+Turns 5 million real shopping clicks into fast product recommendations, from raw data to a live API.
+
+**Result:** 95% of requests are answered within 12 milliseconds.
+
+**[Open the website](https://enoch-nemili.github.io/ecommerce-recsys/)** · [All my projects](https://enoch-nemili.github.io/)
+
+---
 
 [![CI](https://github.com/Enoch-Nemili/ecommerce-recsys/actions/workflows/ci.yml/badge.svg)](https://github.com/Enoch-Nemili/ecommerce-recsys/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Enoch-Nemili/ecommerce-recsys)](https://github.com/Enoch-Nemili/ecommerce-recsys/releases)
