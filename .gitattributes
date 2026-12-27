@@ -1,0 +1,4 @@
+# The website is real code, so count its JavaScript in the language bar.
+docs/**/*.js -linguist-documentation
+docs/assets/*.min.js linguist-vendored
+docs/assets/data.js linguist-generated
