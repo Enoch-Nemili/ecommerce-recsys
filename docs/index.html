@@ -11,11 +11,23 @@
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/theme.css">
+<link rel="canonical" href="https://enoch-nemili.github.io/ecommerce-recsys/">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<meta name="theme-color" content="#fff4e4">
+<meta name="author" content="Enoch Das Nemili">
+<meta property="og:description" content="Pick a real shopper from the Taobao dataset and watch the trained LightGBM ranker re-order their candidates live in your browser via ONNX. Plus the serving numbers from load tests.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://enoch-nemili.github.io/ecommerce-recsys/">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "E-Commerce RecSys", "url": "https://enoch-nemili.github.io/ecommerce-recsys/", "codeRepository": "https://github.com/Enoch-Nemili/ecommerce-recsys", "author": {"@type": "Person", "name": "Enoch Das Nemili", "url": "https://enoch-nemili.github.io/"}, "description": "Pick a real shopper from the Taobao dataset and watch the trained LightGBM ranker re-order their candidates live in your browser via ONNX. Plus the serving numbers from load tests."}</script>
+<link rel="stylesheet" href="assets/access.css">
 </head>
 <body>
+<a class="skip-link" href="#content">Skip to the content</a>
+<noscript><p class="needs-js">The interactive parts of this page need JavaScript turned on.</p></noscript>
 <nav class="topnav" aria-label="Page"><a class="me" href="https://enoch-nemili.github.io/">Enoch Das Nemili</a><div><a href="#live">The real ranker</a><a href="#learned">What it learned</a><a href="#serving">Speed</a><a class="gh" href="https://github.com/Enoch-Nemili/ecommerce-recsys">GitHub</a></div></nav>
 <header class="shop"><div class="top-hero"><div><h1>The shop that <span class="c">rearranges itself</span></h1><p>I trained a system on 5 million real shopping clicks to guess what people want next. This little shop shows the idea.</p><p id="shop-say" aria-live="polite">Tap anything you like. The shelf rearranges around it.</p><div class="row"><a href="#live">Try the real model</a><button type="button" id="shop-reset">Start over</button></div></div><div class="shelf12" id="shelf12"></div></div></header>
-<main class="wrap"><div class="flow">
+<main id="content" tabindex="-1" class="wrap"><div class="flow">
       <div class="fstep"><small>Raw events</small><b data-count="4991875">0</b><span>clicks, carts, favs, buys</span></div>
       <div class="fstep"><small>Shoppers</small><b data-count="49222">0</b><span>5% user sample</span></div>
       <div class="fstep"><small>Items</small><b data-count="972562">0</b><span>features in Redis</span></div>
